@@ -7,8 +7,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Generators", "Generators", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MultiplayerModel", "MultiplayerModel\MultiplayerModel.csproj", "{FFE7D8D7-50F3-43C5-8878-4D63DD952108}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tests", "Generators\Tests\Tests.csproj", "{C94A891A-EAFC-475F-9AC5-045DFB47FB89}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Playground", "Generators\Playground\Playground.csproj", "{F26F7C82-BE5B-4392-93B2-E4444D4389AC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Actor", "Generators\Actor\Actor.csproj", "{C0FAC5E9-2379-4DA2-B7FE-4D0AB669A7C8}"
