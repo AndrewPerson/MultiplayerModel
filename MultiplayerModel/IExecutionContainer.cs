@@ -56,7 +56,7 @@ public interface IExecutionContainer
      */
     public bool TryGetActor(TypelessActorId id, [MaybeNullWhen(false)] out IActor actor);
 
-    public void AddActor<T>(in T actor) where T : IActor;
+    public ActorWithId<T> AddActor<T>(in T actor) where T : IActor;
 
     public T RemoveActor<T>(ActorId<T> id) where T : IActor;
     public bool TryRemoveActor<T>(ActorId<T> id, [MaybeNullWhen(false)] out T actor) where T : IActor;

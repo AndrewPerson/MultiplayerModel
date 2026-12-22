@@ -266,15 +266,18 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
         }
     }
 
-    public void AddActor<T>(in T actor) where T : IActor
+    public ActorWithId<T> AddActor<T>(in T actor) where T : IActor
     {
+        ActorWithId<T> actorWithId;
         using (actorsLock.EnterWriteScope())
         {
-            nextMessageOrderingContainer.AddActor(actor, out var actorWithId);
+            actorWithId = nextMessageOrderingContainer.AddActor(actor);
             actorWatchRegistry.RecordChange(actorWithId.Id, typeof(T), actorWithId.Actor);
         }
 
         actorWatchRegistry.ReleaseChanges();
+
+        return actorWithId;
     }
 
     IActor? IActorDownloadHandler.GetActorForDownload(TypelessActorId actorId)
