@@ -5,22 +5,37 @@ using MultiplayerModel.Rpc.Observables;
 namespace MultiplayerModel;
 
 /**
- * Allows an <see cref="IActorContainer"/> to easily process messages, determine what actors have been mutated, and
+ * Allows an <see cref="IContainer"/> to easily process messages, determine what actors have been mutated, and
  * revert those changes if necessary.
  *
  * <remarks>
  * This works by making copies and keeping track of all actors retrieved through it when processing messages.
  *
- * It also clones the <see cref="ActorIdGenerator"/> and <see cref="MessageIdGenerator"/> and can roll them back as
+ * It also clones the <see cref="actorIdGenerator"/> and <see cref="messageIdGenerator"/> and can roll them back as
  * well.
  * </remarks>
  */
-public class ChangeCalculationActorContainer(IActorContainer parent) : IActorContainer
+public class ExecutionContainer : IExecutionContainer
 {
-    public uint Id { get; private set; } = parent.Id;
+    public uint Id
+    {
+        get;
+        private set
+        {
+            actorIdGenerator.DefaultContainerId = value;
+            messageIdGenerator.DefaultContainerId = value;
+            field = value;
+        }
+    }
 
-    public IActorIdGenerator ActorIdGenerator { get; private set; } = parent.ActorIdGenerator.Clone();
-    public IMessageIdGenerator MessageIdGenerator { get; private set; } = parent.MessageIdGenerator.Clone();
+    private ActorIdGenerator actorIdGenerator;
+    private ActorIdGenerator backupActorIdGenerator;
+
+    private MessageIdGenerator messageIdGenerator;
+    private MessageIdGenerator backupMessageIdGenerator;
+
+    private readonly Dictionary<TypelessActorId, IActor> actors;
+    private readonly ActorWatchRegistry actorWatchRegistry;
 
     /**
      * A collection of all actors that have changed after sending various messages with
@@ -40,13 +55,27 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
      * A list of all messages that have been applied using <see cref="SendMessage{T,TMessage}(ActorId{T}, TMessage)"/>
      * (or any other overload).
      */
-    public IReadOnlyList<(TypelessActorId, IMessage)> AppliedMessages => appliedMessages;
-    private readonly List<(TypelessActorId, IMessage)> appliedMessages = [];
-    
-    /**
+    public IReadOnlyList<(TypelessActorId, MessageWithId)> AppliedMessages => appliedMessages;
+    private readonly List<(TypelessActorId, MessageWithId)> appliedMessages = [];
+
+    public ExecutionContainer(Dictionary<TypelessActorId, IActor> actors, ActorWatchRegistry actorWatchRegistry, uint containerId)
+    {
+        this.actors = actors;
+        this.actorWatchRegistry = actorWatchRegistry;
+
+        backupActorIdGenerator = new(containerId);
+        actorIdGenerator = backupActorIdGenerator.Clone();
+
+        backupMessageIdGenerator = new(containerId);
+        messageIdGenerator = backupMessageIdGenerator.Clone();
+
+        Id = containerId;
+    }
+
+    /*/**
      * Resets the container to make it appear as if it was just constructed. This will NOT make it the same as how it
-     * was when it was *originally* constructed; i.e. the <see cref="IActorContainer.ActorIdGenerator"/> and
-     * <see cref="IActorContainer.MessageIdGenerator"/> on the parent may have already moved on.
+     * was when it was *originally* constructed; i.e. the <see cref="IContainer.ActorIdGenerator"/> and
+     * <see cref="IContainer.MessageIdGenerator"/> on the parent may have already moved on.
      *
      * <remarks>
      * Clears all dirty actors and applied messages and re-clones the actor and message id generators from
@@ -58,88 +87,43 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
      * <seealso cref="ActorIdGenerator"/>
      * <seealso cref="MessageIdGenerator"/>
      */
-    public void ReCreate()
+
+    public void Rollback()
     {
         dirtyActors.Clear();
         appliedMessages.Clear();
-        ActorIdGenerator = parent.ActorIdGenerator.Clone();
-        MessageIdGenerator = parent.MessageIdGenerator.Clone();
+        actorIdGenerator = backupActorIdGenerator.Clone();
+        messageIdGenerator = backupMessageIdGenerator.Clone();
     }
 
-    /**
-     * Applies the changes from <see cref="DirtyActors"/> to <paramref name="target"/>.
-     */
-    public void ApplyTo(IDictionary<TypelessActorId, IActor> target, ActorWatchRegistry? actorWatchRegistry)
+    public void Apply()
     {
         foreach (var (id, actor) in DirtyActors)
         {
             if (actor is null)
             {
-                var oldActor = target.Remove(id);
+                var oldActor = actors.Remove(id);
                 actorWatchRegistry?.RecordChange(id, oldActor.GetType(), null);
             }
             else
             {
-                target[id] = actor;
+                actors[id] = actor;
                 actorWatchRegistry?.RecordChange(id, actor.GetType(), actor.Clone());
             }
         }
-    }
 
-    /**
-     * <remarks>Deliberately not implemented because actors watching other actors is too complicated</remarks>
-     */
-    public IObservable<T?> Watch<T>(ActorId<T> id) where T : IActor
-    {
-        throw new InvalidOperationException("Actors cannot watch other actors.");
-    }
+        dirtyActors.Clear();
+        appliedMessages.Clear();
 
-    /**
-     * <remarks>Deliberately not implemented because actors watching other actors is too complicated</remarks>
-     */
-    public IObservable<(ActorId<T>, T?)> Watch<T>() where T : IActor
-    {
-        throw new InvalidOperationException("Actors cannot watch other actors.");
+        backupActorIdGenerator = actorIdGenerator.Clone();
+        backupMessageIdGenerator = messageIdGenerator.Clone();
     }
 
     /**
      * <inheritdoc/>
      *
      * <remarks>
-     * This will call <see cref="IActorContainer.ListActors"/> on <see cref="parent"/>, so make sure the implementation
-     * on <see cref="parent"/> doesn't call this as well.
-     * </remarks>
-     */
-    public IReadOnlySet<TypelessActorId> ListActors()
-    {
-        return parent.ListActors().Union(dirtyActors.Keys).ToHashSet();
-    }
-
-    /**
-     * <inheritdoc/>
-     *
-     * <remarks>
-     * This will call <see cref="IActorContainer.ListActors{T}"/> on <see cref="parent"/>, so make sure the
-     * implementation on <see cref="parent"/> doesn't call this as well.
-     * </remarks>
-     */
-    public IReadOnlySet<ActorId<T>> ListActors<T>() where T : IActor
-    {
-        return parent
-            .ListActors<T>()
-            .Union(
-                dirtyActors
-                    .Where(kv => kv.Value is T)
-                    .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
-            )
-            .ToHashSet();
-    }
-
-    /**
-     * <inheritdoc/>
-     *
-     * <remarks>
-     * This will call <see cref="IActorContainer.ContainsActor{T}"/> on <see cref="parent"/>, so make sure the
+     * This will call <see cref="IContainer.ContainsActor{T}"/> on <see cref="parent"/>, so make sure the
      * implementation on <see cref="parent"/> doesn't call this as well.
      * </remarks>
      */
@@ -151,18 +135,18 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
             {
                 null => false,
                 T => true,
-                _ => parent.ContainsActor(id)
+                _ => actors.ContainsKey(id)
             };
         }
 
-        return parent.ContainsActor(id);
+        return actors.ContainsKey(id);
     }
 
     /**
      * <inheritdoc/>
      *
      * <remarks>
-     * This will call <see cref="IActorContainer.ContainsActor"/> on <see cref="parent"/>, so make sure the
+     * This will call <see cref="IContainer.ContainsActor"/> on <see cref="parent"/>, so make sure the
      * implementation on <see cref="parent"/> doesn't call this as well.
      * </remarks>
      */
@@ -172,8 +156,8 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
         {
             return actor is not null;
         }
-        
-        return parent.ContainsActor(id);
+
+        return actors.ContainsKey(id);
     }
 
     /**
@@ -183,23 +167,51 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
      */
     public T? SendMessage<T, TMessage>(ActorId<T> actorId, TMessage message)
         where T : ITypedActor<T, TMessage> where TMessage : IMessage
+        => SendMessage(actorId, message, out _);
+
+    public T? SendMessage<T, TMessage>(ActorId<T> actorId, TMessage message, out MessageWithId<TMessage> messageWithId)
+        where T : ITypedActor<T, TMessage> where TMessage : IMessage
     {
-        return SendMessage(actorId, ref message);
+        messageWithId = new MessageWithId<TMessage>(messageIdGenerator.Generate(), message);
+        if (TryGetActor(actorId, out var actor))
+        {
+            actor.ProcessMessage(this, messageWithId);
+            appliedMessages.Add((actorId, messageWithId));
+
+            return actor.Clone();
+        }
+        else
+        {
+            appliedMessages.Add((actorId, messageWithId));
+            return default;
+        }
     }
 
     /**
      * <seealso cref="DirtyActors"/>
      * <seealso cref="AppliedMessages"/>
      */
-    public T? SendMessage<T, TMessage>(ActorId<T> actorId, ref TMessage message)
+    public T? SendMessage<T, TMessage>(ActorId<T> actorId, MessageWithId<TMessage> message)
         where T : ITypedActor<T, TMessage> where TMessage : IMessage
     {
         if (TryGetActor(actorId, out var actor))
         {
-            actor.ProcessMessage(this, ref message);
-            appliedMessages.Add((actorId, message));
+            // Impersonate the container that sent the message
+            var oldId = Id;
 
-            return actor.Clone();
+            try
+            {
+                Id = message.Id.ContainerId;
+
+                actor.ProcessMessage(this, message);
+                appliedMessages.Add((actorId, message));
+
+                return actor.Clone();
+            }
+            finally
+            {
+                Id = oldId;
+            }
         }
         else
         {
@@ -209,22 +221,53 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
     }
 
     /**
+     * <inheritdoc/>
      * <seealso cref="DirtyActors"/>
      * <seealso cref="AppliedMessages"/>
      */
-    public IActor? SendMessage(TypelessActorId actorId, IMessage message)
+    public IActor? SendMessage(TypelessActorId actorId, IMessage message) => SendMessage(actorId, message, out _);
+
+    public IActor? SendMessage(TypelessActorId actorId, IMessage message, out MessageWithId messageWithId)
+    {
+        messageWithId = new MessageWithId(messageIdGenerator.Generate(), message);
+        if (TryGetActor(actorId, out var actor))
+        {
+            message.TryDispatch(this, messageWithId.Id, actor);
+            appliedMessages.Add((actorId, messageWithId));
+
+            return actor.Clone();
+        }
+        else
+        {
+            appliedMessages.Add((actorId, messageWithId));
+            return null;
+        }
+    }
+    
+    /**
+     * <seealso cref="DirtyActors"/>
+     * <seealso cref="AppliedMessages"/>
+     */
+    public IActor? SendMessage(TypelessActorId actorId, MessageWithId message)
     {
         if (TryGetActor(actorId, out var actor))
         {
             var oldId = Id;
-            Id = message.Id.ContainerId;
 
-            message.TryDispatch(this, actor);
-            appliedMessages.Add((actorId, message));
+            try
+            {
+                // Impersonate the container that sent the message
+                Id = message.Id.ContainerId;
 
-            Id = oldId;
+                message.Message.TryDispatch(this, message.Id, actor);
+                appliedMessages.Add((actorId, message));
 
-            return actor.Clone();
+                return actor.Clone();
+            }
+            finally
+            {
+                Id = oldId;
+            }
         }
         else
         {
@@ -251,7 +294,7 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
      * <inheritdoc/>
      *
      * <remarks>
-     * Forwards to <see cref="IActorContainer.TryGetActor{T}"/> on <see cref="parent"/> if the id is not already present
+     * Forwards to <see cref="IContainer.TryGetActor{T}"/> on <see cref="parent"/> if the id is not already present
      * in <see cref="DirtyActors"/>.
      * <br/>
      * Any new actors retrieved through this method are copied (due to being structs) and added to
@@ -278,7 +321,7 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
             }
         }
 
-        if (parent.TryGetActor(id, out var parentActor))
+        if (actors.TryGetValue(id, out var parentActor))
         {
             // Store the exact instance that is handed out, so that mutating it (which is how messages are
             // applied) is the change that gets tracked, while staying isolated from <see cref="parent"/>.
@@ -299,7 +342,7 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
             return actor is not null;
         }
 
-        if (parent.TryGetActor(id, out var parentActor))
+        if (actors.TryGetValue(id, out var parentActor))
         {
             // See the note in the typed overload.
             actor = parentActor.Clone();
@@ -321,9 +364,12 @@ public class ChangeCalculationActorContainer(IActorContainer parent) : IActorCon
      * new actors added are wholly new and not used anywhere else, meaning they need to be cloned to be isolated.
      * </remarks>
      */
-    public void AddActor<T>(in T actor) where T : IActor
+    public void AddActor<T>(in T actor) where T : IActor => AddActor(actor, out _);
+
+    public void AddActor<T>(in T actor, out ActorWithId<T> actorWithId) where T : IActor
     {
-        dirtyActors.Add(actor.Id, actor.Clone());
+        actorWithId = new(actorIdGenerator.Generate<T>(), (T)actor.Clone());
+        dirtyActors.Add(actorWithId.Id, actorWithId.Actor);
     }
 
     public T RemoveActor<T>(ActorId<T> id) where T : IActor

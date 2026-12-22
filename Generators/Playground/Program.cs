@@ -64,7 +64,7 @@ var serverTransport = new DefaultServerTransport(
     serverLogger
 ); // network.Server;
 
-IRpcActorContainer serverContainer = new RpcServerActorContainer(serverTransport);
+IRpcContainer serverContainer = new RpcServerContainer(serverTransport);
 
 var actor = new Person(serverContainer.ActorId<Person>(), "Andrew");
 serverContainer.AddActor(actor);
@@ -92,7 +92,7 @@ var clientTransport = await DefaultClientTransport.Create(
     clientLogger
 ); // network.AddClient();
 
-IRpcActorContainer clientContainer = new RpcClientActorContainer(clientTransport);
+IRpcContainer clientContainer = new RpcClientContainer(clientTransport);
 
 var clientRunTask = clientContainer.Run(canceller.Token).ContinueWith(t =>
 {

@@ -34,7 +34,7 @@ public interface IClientTransport : IDisposable
      *
      * <exception cref="FailedToSendMessageException">The transport couldn't send the message</exception>
      */
-    public Task SendMessage(TypelessActorId actorId, IMessage message, CancellationToken cancellationToken = default);
+    public Task SendMessage(TypelessActorId actorId, MessageWithId message, CancellationToken cancellationToken = default);
 
     /**
      * Receive the latest message ordering from the server. Each ordering is received EXACTLY once.

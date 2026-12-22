@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using MultiplayerModel.Actor;
 using MultiplayerModel.Extension;
 using MultiplayerModel.Rpc.Observables;
@@ -12,12 +11,9 @@ namespace MultiplayerModel.Rpc;
  * All methods on this class are thread-safe, although they may not be very efficient in their thread-safety.
  * </remarks>
  */
-public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, IActorDownloadHandler, IDisposable
+public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownloadHandler, IDisposable
 {
     public uint Id => 0;
-
-    public RpcActorIdGenerator ActorIdGenerator { get; } = new(0);
-    public RpcMessageIdGenerator MessageIdGenerator { get; } = new(0);
 
     public IServerTransport Transport { get; }
 
@@ -25,7 +21,7 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
     private readonly Dictionary<TypelessActorId, IActor> actors = [];
     private readonly ActorWatchRegistry actorWatchRegistry = new();
 
-    private readonly ChangeCalculationActorContainer nextMessageOrderingContainer;
+    private readonly ExecutionContainer nextMessageOrderingContainer;
     private long messageOrderingVersion;
 
     private CancellationTokenSource? backgroundTaskCanceller;
@@ -33,20 +29,22 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
 
     private bool disposedValue;
 
-    public RpcServerActorContainer(IServerTransport transport)
+    public RpcServerContainer(IServerTransport transport)
     {
         Transport = transport;
         transport.ListActorsHandler = this;
         transport.DownloadHandler = this;
 
-        nextMessageOrderingContainer = new(this);
+        // Pass in a dummy registry because we emit events as we receive the messages.
+        // TODO: Make an actualy dummy registry that is less resource intensive
+        nextMessageOrderingContainer = new(actors, new ActorWatchRegistry(), Id);
     }
 
     public async Task Run(CancellationToken cancellationToken = default)
     {
         if (Interlocked.Exchange(ref running, true))
         {
-            throw new InvalidOperationException($"{nameof(RpcServerActorContainer)} is already running.");
+            throw new InvalidOperationException($"{nameof(RpcServerContainer)} is already running.");
         }
 
         try
@@ -60,7 +58,7 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
                 {
                     var sleepTask = Task.Delay(100, backgroundCancellationToken);
 
-                    List<(TypelessActorId, IMessage)> appliedMessages;
+                    List<(TypelessActorId, MessageWithId)> appliedMessages;
                     Dictionary<TypelessActorId, int?> dirtyActorHashes;
 
                     using (actorsLock.EnterWriteScope())
@@ -71,9 +69,7 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
                             kv => kv.Value?.StableHash()
                         );
 
-                        // Don't pass registry because we've already been emitting the events as we receive the messages
-                        nextMessageOrderingContainer.ApplyTo(actors, null);
-                        nextMessageOrderingContainer.ReCreate();
+                        nextMessageOrderingContainer.Apply();
                     }
 
                     if (appliedMessages.Count != 0 || dirtyActorHashes.Count != 0)
@@ -132,7 +128,7 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
 
         return newActor;
     }
-
+    
     public IActor? SendMessage(TypelessActorId actorId, IMessage message)
     {
         IActor? newActor;
@@ -150,6 +146,21 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
         actorWatchRegistry.ReleaseChanges();
 
         return newActor;
+    }
+
+    private void SendMessage(TypelessActorId actorId, MessageWithId message)
+    {
+        using (actorsLock.EnterWriteScope())
+        {
+            var newActor = nextMessageOrderingContainer.SendMessage(actorId, message);
+
+            if (newActor is not null)
+            {
+                actorWatchRegistry.RecordChange(actorId, newActor.GetType(), newActor);
+            }
+        }
+
+        actorWatchRegistry.ReleaseChanges();
     }
 
     public IReadOnlySet<TypelessActorId> ListActors()
@@ -255,121 +266,15 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
         }
     }
 
-    public T GetActor<T>(ActorId<T> id) where T : IActor
-    {
-        if (TryGetActor(id, out var actor))
-        {
-            return actor;
-        }
-
-        throw new KeyNotFoundException();
-    }
-
-    public bool TryGetActor<T>(ActorId<T> id, [MaybeNullWhen(false)] out T actor) where T : IActor
-    {
-        using (actorsLock.EnterReadScope())
-        {
-            if (nextMessageOrderingContainer.DirtyActors.TryGetValue(id, out var untypedUnackedActor))
-            {
-                // A null value means the actor has been removed
-                if (untypedUnackedActor is null)
-                {
-                    actor = default;
-                    return false;
-                }
-
-                if (untypedUnackedActor is T typedUnackedActor)
-                {
-                    actor = (T)typedUnackedActor.Clone();
-                    return true;
-                }
-            }
-
-            if (actors.TryGetValue(id, out var untypedActor) && untypedActor is T typedActor)
-            {
-                actor = (T)typedActor.Clone();
-                return true;
-            }
-        }
-
-        actor = default;
-        return false;
-    }
-
-    public bool TryGetActor(TypelessActorId id, [MaybeNullWhen(false)] out IActor actor)
-    {
-        using (actorsLock.EnterReadScope())
-        {
-            if (nextMessageOrderingContainer.DirtyActors.TryGetValue(id, out var tempActor))
-            {
-                actor = tempActor?.Clone();
-                // A null value means the actor has been removed
-                return actor is not null;
-            }
-
-            if (actors.TryGetValue(id, out tempActor))
-            {
-                actor = tempActor.Clone();
-                return true;
-            }
-        }
-
-        actor = null;
-        return false;
-    }
-
     public void AddActor<T>(in T actor) where T : IActor
     {
         using (actorsLock.EnterWriteScope())
         {
-            var newActor = actor.Clone();
-
-            actors.Add(actor.Id, newActor);
-            actorWatchRegistry.RecordChange(actor.Id, typeof(T), newActor);
+            nextMessageOrderingContainer.AddActor(actor, out var actorWithId);
+            actorWatchRegistry.RecordChange(actorWithId.Id, typeof(T), actorWithId.Actor);
         }
 
         actorWatchRegistry.ReleaseChanges();
-    }
-
-    public T RemoveActor<T>(ActorId<T> id) where T : IActor
-    {
-        if (TryRemoveActor(id, out var actor))
-        {
-            return actor;
-        }
-
-        throw new KeyNotFoundException();
-    }
-
-    public bool TryRemoveActor<T>(ActorId<T> id, [MaybeNullWhen(false)] out T actor) where T : IActor
-    {
-        bool removed = false;
-
-        using (actorsLock.EnterWriteScope())
-        {
-            if (nextMessageOrderingContainer.TryRemoveActor(id, out actor))
-            {
-                actors.Remove(id);
-                removed = true;
-            }
-            else if (TryGetActor(id, out actor))
-            {
-                actors.Remove(actor.Id);
-                removed = true;
-            }
-
-            if (removed)
-            {
-                actorWatchRegistry.RecordChange(id, typeof(T), null);
-            }
-        }
-
-        if (removed)
-        {
-            actorWatchRegistry.ReleaseChanges();
-        }
-
-        return removed;
     }
 
     IActor? IActorDownloadHandler.GetActorForDownload(TypelessActorId actorId)
@@ -402,7 +307,7 @@ public class RpcServerActorContainer : IRpcActorContainer, IListActorsHandler, I
         }
     }
 
-    ~RpcServerActorContainer()
+    ~RpcServerContainer()
     {
         // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
         Dispose(disposing: false);

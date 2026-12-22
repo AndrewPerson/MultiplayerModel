@@ -8,8 +8,6 @@ namespace MultiplayerModel.Actor;
  */
 public interface IActor
 {
-    public TypelessActorId Id { get; }
-
     public IActor Clone();
 
     public int StableHash();
@@ -21,20 +19,17 @@ public interface IActor<TMessage> : IActor where TMessage : IMessage
      * Perform operations based off of the message.
      *
      * <remarks>
-     * Does not need to be thread-safe. Message processing will be serialised by <see cref="IActorContainer"/>.
+     * Does not need to be thread-safe. Message processing will be serialised by <see cref="IExecutionContainer"/>.
      * </remarks>
      */
-    public void ProcessMessage(IActorContainer actorContainer, ref TMessage message);
+    public void ProcessMessage(IExecutionContainer container, MessageWithId<TMessage> message);
 }
 
-public interface ITypedActor<TSelf> : IActor where TSelf : ITypedActor<TSelf>
+public interface ITypedActor<out TSelf> : IActor where TSelf : ITypedActor<TSelf>
 {
-    public new ActorId<TSelf> Id { get; }
-    TypelessActorId IActor.Id => Id;
-
     IActor IActor.Clone() => Clone();
     public new TSelf Clone();
 }
 
-public interface ITypedActor<TSelf, TMessage> : ITypedActor<TSelf>, IActor<TMessage>
+public interface ITypedActor<out TSelf, TMessage> : ITypedActor<TSelf>, IActor<TMessage>
     where TSelf : ITypedActor<TSelf> where TMessage : IMessage;

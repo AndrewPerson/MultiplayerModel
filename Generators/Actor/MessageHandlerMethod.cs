@@ -21,7 +21,7 @@ public readonly record struct MessageHandlerParameter
     public enum MessageComponent
     {
         MessageId,
-        ActorContainer,
+        Container,
         None
     }
 }

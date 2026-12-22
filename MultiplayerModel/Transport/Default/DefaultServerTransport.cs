@@ -28,7 +28,7 @@ public class DefaultServerTransport : IServerTransport
 
     private readonly ConcurrentDictionary<uint, MessageOrderingSseConnection> messageOrderingConnections = new();
 
-    private readonly BufferBlock<(TypelessActorId, IMessage)> incomingMessages = new();
+    private readonly BufferBlock<(TypelessActorId, MessageWithId)> incomingMessages = new();
 
     private readonly ILogger logger;
 
@@ -320,7 +320,7 @@ public class DefaultServerTransport : IServerTransport
 
         var actorId = new TypelessActorId(containerId, localId);
 
-        var message = await JsonSerializer.DeserializeAsync<IMessage>
+        var message = await JsonSerializer.DeserializeAsync<MessageWithId?>
         (
             context.Request.InputStream,
             messageSerialisationOptions,
@@ -347,7 +347,7 @@ public class DefaultServerTransport : IServerTransport
             return;
         }
 
-        if (message.Id.ContainerId != id)
+        if (message.Value.Id.ContainerId != id)
         {
             context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
             context.Response.OutputStream.Write(Encoding.Default.GetBytes("Invalid Container ID"));
@@ -355,7 +355,7 @@ public class DefaultServerTransport : IServerTransport
             return;
         }
 
-        incomingMessages.Post((actorId, message));
+        incomingMessages.Post((actorId, message.Value));
     }
 
     private bool ValidId(HttpListenerContext context, out uint id)
@@ -403,7 +403,7 @@ public class DefaultServerTransport : IServerTransport
         return false;
     }
 
-    public async Task<(TypelessActorId, IMessage)> ReceiveMessage(CancellationToken cancellationToken = default)
+    public async Task<(TypelessActorId, MessageWithId)> ReceiveMessage(CancellationToken cancellationToken = default)
     {
         return await incomingMessages.ReceiveAsync(cancellationToken);
     }

@@ -8,9 +8,8 @@ public readonly record struct Message(string Username, string Text);
 
 [ActorSerialisationMixin("chat")]
 [MessageSerialisationMixin("chat")]
-public partial class Chat(ActorId<Chat> id, Chat.State_ state) : ITypedActor<Chat>
+public partial class Chat(Chat.State_ state) : ITypedActor<Chat>
 {
-    public ActorId<Chat> Id { get; } = id;
     public State_ State { get; private set; } = state;
     
     public readonly record struct State_
@@ -43,12 +42,12 @@ public partial class Chat(ActorId<Chat> id, Chat.State_ state) : ITypedActor<Cha
 
     public Chat Clone()
     {
-        return new Chat(Id, State);
+        return new Chat(State);
     }
 
     public override string ToString()
     {
-        return $"Chat {{ Id = {Id}, Messages = [{string.Join(", ", State.Messages.Select(m => m.ToString()))}], ClientUsernames = {State.ClientUsernames} }}";
+        return $"Chat {{ Messages = [{string.Join(", ", State.Messages.Select(m => m.ToString()))}], ClientUsernames = {State.ClientUsernames} }}";
     }
 
     public int StableHash()

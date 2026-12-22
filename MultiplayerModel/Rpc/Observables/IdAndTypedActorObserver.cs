@@ -25,7 +25,7 @@ internal sealed class IdAndTypedActorObserver<T>(IObserver<(ActorId<T>, T?)> obs
                 break;
             default:
                 throw new InvalidOperationException(
-                    $"Actor {value.Item2.Id} was expected to be of type {typeof(T).Name}, but was {value.GetType().Name}.");
+                    $"Actor {value.Item1} was expected to be of type {typeof(T).Name}, but was {value.GetType().Name}.");
         }
     }
 }

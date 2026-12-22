@@ -1,4 +1,5 @@
 using MultiplayerModel.Actor;
+using MultiplayerModel.Rpc;
 using MultiplayerModel.Transport.Shared;
 
 namespace MultiplayerModel.Transport.Server;
@@ -11,12 +12,12 @@ namespace MultiplayerModel.Transport.Server;
 public interface IServerTransport : IDisposable
 {
     /**
-     * <remarks>Should be set by the <see cref="Rpc.RpcServerActorContainer"/> when passed in to the constructor.</remarks>
+     * <remarks>Should be set by the <see cref="RpcServerContainer"/> when passed in to the constructor.</remarks>
      */
     public IListActorsHandler? ListActorsHandler { get; set; }
     
     /**
-     * <remarks>Should be set by the <see cref="Rpc.RpcServerActorContainer"/> when passed in to the constructor.</remarks>
+     * <remarks>Should be set by the <see cref="RpcServerContainer"/> when passed in to the constructor.</remarks>
      */
     public IActorDownloadHandler? DownloadHandler { get; set; }
 
@@ -28,11 +29,11 @@ public interface IServerTransport : IDisposable
     
     /**
      * <remarks>
-     * Implementations should ensure that the <see cref="IMessage"/>'s <see cref="MessageId.ContainerId"/> parameter
+     * Implementations should ensure that the <see cref="MessageWithId"/>'s <see cref="MessageId.ContainerId"/> parameter
      * matches the sender's ClientId
      * </remarks>
      */
-    public Task<(TypelessActorId, IMessage)> ReceiveMessage(CancellationToken cancellationToken = default);
+    public Task<(TypelessActorId, MessageWithId)> ReceiveMessage(CancellationToken cancellationToken = default);
 
     public Task SendMessageOrdering
     (

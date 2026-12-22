@@ -21,48 +21,49 @@ public static class WrappedMethodWriter
             {
                 var parameterList = method.Parameters
                     .Where(p => p.Component == MessageHandlerParameter.MessageComponent.None)
-                    .Prepend(new(Types.IActorContainerType, "actorContainer",
+                    .Prepend(new(Types.IContainerType, "actorContainer",
                         MessageHandlerParameter.MessageComponent.None))
                     .Select(p => $"{p.Type} {p.Name}")
-                    .Prepend($"this {method.ContainingType} self")
+                    .Prepend($"this {Types.ActorWithId(method.ContainingType)} self")
                     .ToList();
 
-                writer.WriteLine($"public static {method.ContainingType} {method.MethodName}({string.Join(", ", parameterList)})");
+                writer.WriteLine($"public static {Types.ActorWithId(method.ContainingType)} {method.MethodName}({string.Join(", ", parameterList)})");
                 using (writer.WriteBlock("{", "}"))
                 {
                     var messageParameterList = method.Parameters
                         .Where(p => p.Component == MessageHandlerParameter.MessageComponent.None)
                         .Select(p => $"{p.Name}: {p.Name}")
-                        .Prepend("Id: actorContainer.MessageId()")
                         .ToList();
 
-                    writer.WriteLine($"return actorContainer.SendMessage(self.Id, new {methodMessageType}({string.Join(", ", messageParameterList)})) ?? self;");
+                    writer.WriteLine($"var result = actorContainer.SendMessage(self.Id, new {methodMessageType}({string.Join(", ", messageParameterList)}));");
+                    writer.WriteLine($"return result is null ? self : new {Types.ActorWithId(method.ContainingType)}(self.Id, result);");
                 }
             }
             else
             {
-                var actorParameter = method.Parameters[0];
+                var parameters = method.Parameters.ToList();
+                var actorParameter = parameters[0];
+                actorParameter = actorParameter with { Type = Types.ActorWithId(actorParameter.Type) };
+                parameters[0] = actorParameter;
                 
-                var parameterList = method.Parameters
+                var parameterList = parameters
                     .Where(p => p.Component == MessageHandlerParameter.MessageComponent.None)
                     .Select(p => $"{p.Type} {p.Name}")
                     .ToList();
 
-                parameterList.Insert(1, $"{Types.IActorContainerType} actorContainer");
+                parameterList.Insert(1, $"{Types.IContainerType} actorContainer");
 
                 writer.WriteLine($"public static {method.ContainingType} {method.MethodName}(this {string.Join(", ", parameterList)})");
                 using (writer.WriteBlock("{", "}"))
                 {
-                    var messageParameterList = method.Parameters
+                    var messageParameterList = parameters
                         .Skip(1)
                         .Where(p => p.Component == MessageHandlerParameter.MessageComponent.None)
                         .Select(p => $"{p.Name}: {p.Name}")
-                        .Prepend("Id: actorContainer.MessageId()")
                         .ToList();
 
-                    writer.WriteLine(
-                        $"return actorContainer.SendMessage({actorParameter.Name}.Id, new {methodMessageType}({string.Join(", ", messageParameterList)})) ?? {actorParameter.Name};"
-                    );
+                    writer.WriteLine($"var result = actorContainer.SendMessage({actorParameter.Name}.Id, new {methodMessageType}({string.Join(", ", messageParameterList)}));");
+                    writer.WriteLine($"return result is null ? {actorParameter.Name} : new {Types.ActorWithId(actorParameter.Type)}({actorParameter.Name}.Id, result);");
                 }
             }
         }

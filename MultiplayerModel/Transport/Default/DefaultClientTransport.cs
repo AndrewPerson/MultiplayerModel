@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
-using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks.Dataflow;
 using Microsoft.Extensions.Logging;
@@ -155,7 +154,7 @@ public class DefaultClientTransport : IClientTransport
         return (await JsonSerializer.DeserializeAsync<IActor>(stream, actorSerialisationOptions, cancellationToken))!;
     }
 
-    public async Task SendMessage(TypelessActorId actorId, IMessage message, CancellationToken cancellationToken = default)
+    public async Task SendMessage(TypelessActorId actorId, MessageWithId message, CancellationToken cancellationToken = default)
     {
         var sendMessageUriBuilder = new UriBuilder(sendMessageBaseUri);
         sendMessageUriBuilder.Path += '/' + actorId.ContainerId.ToString() + '/' + actorId.LocalId + "/message";

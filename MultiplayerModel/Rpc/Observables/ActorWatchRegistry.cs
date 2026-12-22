@@ -13,7 +13,7 @@ namespace MultiplayerModel.Rpc.Observables;
  * single aggregated change per actor.
  *
  * The owning container is responsible for calling <see cref="ReleaseChanges"/> at the end of each change
- * batch, and for passing a meaningful snapshot when forwarding <see cref="IRpcActorContainer.Watch()"/> calls to
+ * batch, and for passing a meaningful snapshot when forwarding <see cref="IRpcContainer.Watch()"/> calls to
  * <see cref="Subscribe"/>.
  * </remarks>
  */

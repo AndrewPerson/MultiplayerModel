@@ -2,27 +2,32 @@ namespace MultiplayerModel.Actor;
 
 public interface IActorIdGenerator
 {
-    ActorId<T> Generate<T>(uint containerId) where T : IActor;
-
-    /**
-     * The simple generator should be linked to this one, i.e.
-     * generating an id using it should advance the internal
-     * generator as if an id was generated using this generator.
-     */
-    ISimpleActorIdGenerator MakeSimple(uint defaultContainerId);
-    
-    IActorIdGenerator Clone();
+    public ActorId<T> Generate<T>(uint containerId) where T : IActor;
+    public IActorIdGenerator Clone();
 }
 
-public interface ISimpleActorIdGenerator : IActorIdGenerator
+public class ActorIdGenerator(uint defaultContainerId) : IActorIdGenerator
 {
-    public uint DefaultContainerId { get; }
+    public uint DefaultContainerId { get; set; } = defaultContainerId;
 
-    /**
-     * Generate an id using the <see cref="DefaultContainerId"/>
-     */
-    ActorId<T> Generate<T>() where T : IActor => Generate<T>(DefaultContainerId);
+    private readonly IdGenerator generator = new();
 
-    IActorIdGenerator IActorIdGenerator.Clone() => Clone(); 
-    public new ISimpleActorIdGenerator Clone();
+    private ActorIdGenerator(uint defaultContainerId, IdGenerator generator) : this(defaultContainerId)
+    {
+        this.generator = generator;
+    }
+
+    public ActorId<T> Generate<T>() where T : IActor => Generate<T>(DefaultContainerId);
+
+    public ActorId<T> Generate<T>(uint containerId) where T : IActor
+    {
+        return new(containerId, generator.NextULong(containerId));
+    }
+
+    IActorIdGenerator IActorIdGenerator.Clone() => Clone();
+
+    public ActorIdGenerator Clone()
+    {
+        return new ActorIdGenerator(DefaultContainerId, generator.Clone());
+    }
 }

@@ -19,3 +19,6 @@ public readonly record struct ActorId<T>(uint ContainerId, ulong LocalId) : IAct
 
 [JsonConverter(typeof(TypelessActorIdConverter))]
 public readonly record struct TypelessActorId(uint ContainerId, ulong LocalId) : IActorId;
+
+public readonly record struct ActorWithId(TypelessActorId Id, IActor Actor);
+public readonly record struct ActorWithId<T>(ActorId<T> Id, T Actor) where T : IActor;

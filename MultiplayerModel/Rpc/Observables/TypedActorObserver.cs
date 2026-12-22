@@ -23,7 +23,7 @@ internal sealed class TypedActorObserver<T>(IObserver<T?> observer) : IObserver<
                 break;
             default:
                 throw new InvalidOperationException(
-                    $"Actor {value.Id} was expected to be of type {typeof(T).Name}, but was {value.GetType().Name}.");
+                    $"Actor {value} was expected to be of type {typeof(T).Name}, but was {value.GetType().Name}.");
         }
     }
 }

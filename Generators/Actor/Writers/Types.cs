@@ -14,9 +14,16 @@ public static class Types
     public static readonly StringyType IActorType =
         new("MultiplayerModel.Actor", "IActor", ObjectType.Class, ImmutableEquatableArray<StringyType>.Empty);
     
-    public static readonly StringyType IActorContainerType = new(
+    public static readonly StringyType IContainerType = new(
         "MultiplayerModel",
-        "IActorContainer",
+        "IContainer",
+        ObjectType.Class,
+        ImmutableEquatableArray<StringyType>.Empty
+    );
+
+    public static readonly StringyType IExecutionContainerType = new(
+        "MultiplayerModel",
+        "IExecutionContainer",
         ObjectType.Class,
         ImmutableEquatableArray<StringyType>.Empty
     );
@@ -54,6 +61,13 @@ public static class Types
     public static bool IsKnownType(StringyType type, StringyType knownType) =>
         type.NamespaceQualifiedType == knownType.NamespaceQualifiedType;
 
+    public static StringyType ActorWithId(StringyType actorType) => new(
+        "MultiplayerModel.Actor",
+        "ActorWithId",
+        ObjectType.RecordStruct,
+        ImmutableEquatableArray.Create([actorType])
+    );
+    
     public static string MethodMessageName(MessageHandlerMethod method) => $"{method.MethodName}Message";
 
     public static StringyType MethodMessage(MessageHandlerMethod method)
@@ -66,6 +80,13 @@ public static class Types
             ImmutableEquatableArray<StringyType>.Empty
         );
     }
+
+    public static StringyType MessageWithId(StringyType methodType) => new(
+        "MultiplayerModel.Actor",
+        "MessageWithId",
+        ObjectType.RecordStruct,
+        ImmutableEquatableArray.Create([methodType])
+    );
 
     /**
      * <see cref="IActorType"/> closed over the method's message type — the interface that actually declares

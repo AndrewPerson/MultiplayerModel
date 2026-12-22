@@ -50,7 +50,7 @@ var messageJsonSerialisationOpts = new JsonSerializerOptions(JsonSerializerOptio
     )
 };
 
-IRpcActorContainer actorContainer;
+IRpcContainer container;
 if (host)
 {
     var serverTransport = new DefaultServerTransport(
@@ -60,16 +60,14 @@ if (host)
         logger
     );
 
-    actorContainer = new RpcServerActorContainer(serverTransport);
+    var serverContainer = new RpcServerContainer(serverTransport);
 
-    actorContainer.AddActor(new Chat
-    (
-        actorContainer.ActorId<Chat>(),
-        new(
-            ImmutableList<Message>.Empty,
-            ImmutableDictionary<string, uint>.Empty
-        )
-    ));
+    serverContainer.AddActor(new Chat(new(
+        ImmutableList<Message>.Empty,
+        ImmutableDictionary<string, uint>.Empty
+    )));
+
+    container = serverContainer;
 }
 else
 {
@@ -80,10 +78,10 @@ else
         logger
     );
 
-    actorContainer = new RpcClientActorContainer(clientTransport);
+    container = new RpcClientContainer(clientTransport);
 }
 
-_ = actorContainer.Run().ContinueWith(t =>
+_ = container.Run().ContinueWith(t =>
 {
     if (t.IsFaulted)
     {
@@ -95,23 +93,16 @@ _ = actorContainer.Run().ContinueWith(t =>
     }
 });
 
-Chat chat;
-if (host)
-{
-    chat = actorContainer.GetActor(actorContainer.ListActors<Chat>().First());
-}
-else
-{
-    Console.WriteLine("Starting watch");
-    chat = (await actorContainer.Watch<Chat>().FirstAsync()).Item2!;
-}
+var chatIds = container.ListActors<Chat>();
+var chatId = chatIds.Count > 0 ? chatIds.First() : (await container.Watch<Chat>().FirstAsync()).Item1!;
 
 Console.Write("Username: ");
 var username = Console.ReadLine()!;
-chat = chat.Join(actorContainer, username);
+
+container.SendMessage(chatId, new Chat.JoinMessage(username));
 
 var consoleLock = new SemaphoreSlim(1);
-actorContainer.Watch(chat.Id).Subscribe(c =>
+container.Watch(chatId).Subscribe(c =>
 {
     if (c is null)
     {
@@ -135,6 +126,6 @@ while (true)
     var message = Console.ReadLine();
     if (!string.IsNullOrEmpty(message))
     {
-        chat.SendMessage(actorContainer, new Message(username, message));
+        container.SendMessage(chatId, new Chat.SendMessageMessage(new(username, message)));
     }
 }

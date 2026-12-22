@@ -26,7 +26,7 @@ public class InMemoryClientTransport(InMemoryNetwork network, uint clientId) : I
         return Task.FromResult(network.Server.DownloadHandler!.GetActorForDownload(actorId)!);
     }
 
-    public Task SendMessage(TypelessActorId actorId, IMessage message, CancellationToken cancellationToken = default)
+    public Task SendMessage(TypelessActorId actorId, MessageWithId message, CancellationToken cancellationToken = default)
     {
         network.Server.QueueMessage(actorId, message);
         return Task.CompletedTask;

@@ -13,12 +13,6 @@ public static class MessageHandlerMethodWriter
             messageParameters.RemoveAt(0);
         }
 
-        messageParameters.Insert(0, new(
-            Types.MessageIdType,
-            "Id",
-            MessageHandlerParameter.MessageComponent.None
-        ));
-
         return messageParameters;
     }
 
@@ -64,13 +58,13 @@ public static class MessageHandlerMethodWriter
 
             using (writer.WriteBlock("{", "}"))
             {
-                writer.WriteLine($"public void TryDispatch({Types.IActorContainerType} actorContainer, {Types.IActorType} actor)");
+                writer.WriteLine($"public void TryDispatch({Types.IExecutionContainerType} container, {Types.MessageIdType} messageId, {Types.IActorType} actor)");
                 using (writer.WriteBlock("{", "}"))
                 {
                     writer.WriteLine($"if (actor is {methodIActorType} castActor)");
                     using (writer.WriteBlock("{", "}"))
                     {
-                        writer.WriteLine("castActor.ProcessMessage(actorContainer, ref this);");
+                        writer.WriteLine($"castActor.ProcessMessage(container, new {Types.MessageWithId(messageType)}(messageId, this));");
                     }
                 }
 
@@ -90,7 +84,7 @@ public static class MessageHandlerMethodWriter
 
             // The explicit implementation has to name the interface that actually declares ProcessMessage
             // (IActor<TMessage>), not ITypedActor<TSelf, TMessage>, or the compiler refuses to bind it.
-            writer.WriteLine($"void {Types.MethodIActorMessage(method)}.ProcessMessage({Types.IActorContainerType} actorContainer, ref {messageType} message)");
+            writer.WriteLine($"void {Types.MethodIActorMessage(method)}.ProcessMessage({Types.IExecutionContainerType} container, {Types.MessageWithId(messageType)} message)");
             using (writer.WriteBlock("{", "}"))
             {
                 writer.WriteLine(method.ExtensionType switch
@@ -117,8 +111,8 @@ public static class MessageHandlerMethodWriter
                                 .Select(p => p.Component switch
                                 {
                                     MessageHandlerParameter.MessageComponent.MessageId => $"{p.Name}: message.Id",
-                                    MessageHandlerParameter.MessageComponent.ActorContainer => $"{p.Name}: actorContainer",
-                                    MessageHandlerParameter.MessageComponent.None => $"{p.Name}: message.{p.Name}",
+                                    MessageHandlerParameter.MessageComponent.Container => $"{p.Name}: container",
+                                    MessageHandlerParameter.MessageComponent.None => $"{p.Name}: message.Message.{p.Name}",
                                     _ => throw new ArgumentOutOfRangeException()
                                 })
                         )

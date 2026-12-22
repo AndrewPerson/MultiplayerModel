@@ -1,16 +1,16 @@
 using MultiplayerModel.Extension;
 
-namespace MultiplayerModel.Rpc;
+namespace MultiplayerModel.Actor;
 
-public class RpcIdGenerator
+public class IdGenerator
 {
     private readonly Dictionary<uint, ulong> clientCounters = [];
 
-    public RpcIdGenerator()
+    public IdGenerator()
     {
     }
 
-    private RpcIdGenerator(Dictionary<uint, ulong> clientCounters)
+    private IdGenerator(Dictionary<uint, ulong> clientCounters)
     {
         this.clientCounters = clientCounters;
     }
@@ -43,7 +43,7 @@ public class RpcIdGenerator
         return localId;
     }
 
-    public RpcIdGenerator Clone()
+    public IdGenerator Clone()
     {
         return new(new(clientCounters));
     }
