@@ -49,6 +49,7 @@ public class ExecutionContainer : IExecutionContainer
      * <seealso cref="TryGetActor"/>
      */
     public IReadOnlyDictionary<TypelessActorId, IActor?> DirtyActors => dirtyActors;
+
     private readonly Dictionary<TypelessActorId, IActor?> dirtyActors = [];
 
     /**
@@ -56,9 +57,11 @@ public class ExecutionContainer : IExecutionContainer
      * (or any other overload).
      */
     public IReadOnlyList<(TypelessActorId, MessageWithId)> AppliedMessages => appliedMessages;
+
     private readonly List<(TypelessActorId, MessageWithId)> appliedMessages = [];
 
-    public ExecutionContainer(Dictionary<TypelessActorId, IActor> actors, ActorWatchRegistry actorWatchRegistry, uint containerId)
+    public ExecutionContainer(Dictionary<TypelessActorId, IActor> actors, ActorWatchRegistry actorWatchRegistry,
+        uint containerId)
     {
         this.actors = actors;
         this.actorWatchRegistry = actorWatchRegistry;
@@ -117,6 +120,20 @@ public class ExecutionContainer : IExecutionContainer
 
         backupActorIdGenerator = actorIdGenerator.Clone();
         backupMessageIdGenerator = messageIdGenerator.Clone();
+    }
+
+    // TODO: These list actor methods don't take into account actors currently being downloaded
+    public IReadOnlySet<TypelessActorId> ListActors()
+    {
+        return actors.Keys.ToHashSet();
+    }
+
+    public IReadOnlySet<ActorId<T>> ListActors<T>() where T : IActor
+    {
+        return actors
+            .Where(kv => kv.Value is T)
+            .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
+            .ToHashSet();
     }
 
     /**
@@ -243,7 +260,7 @@ public class ExecutionContainer : IExecutionContainer
             return null;
         }
     }
-    
+
     /**
      * <seealso cref="DirtyActors"/>
      * <seealso cref="AppliedMessages"/>

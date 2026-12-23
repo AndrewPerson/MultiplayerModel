@@ -34,6 +34,9 @@ public interface IExecutionContainer
      */
     public IActor? SendMessage(TypelessActorId actorId, IMessage message);
 
+    public IReadOnlySet<TypelessActorId> ListActors();
+    public IReadOnlySet<ActorId<T>> ListActors<T>() where T : IActor;
+
     public bool ContainsActor<T>(ActorId<T> id) where T : IActor;
     public bool ContainsActor(TypelessActorId id);
 
