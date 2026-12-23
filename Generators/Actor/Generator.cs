@@ -55,7 +55,7 @@ public class ActorGenerator : IIncrementalGenerator
                                 && new StringyType(p.Type) == Types.MessageIdType
                                     ? MessageHandlerParameter.MessageComponent.MessageId
                                     : p.HasAttribute<ActorContainerAttribute>()
-                                      && new StringyType(p.Type) == Types.IContainerType
+                                      && new StringyType(p.Type) == Types.IExecutionContainerType
                                         ? MessageHandlerParameter.MessageComponent.Container
                                         : MessageHandlerParameter.MessageComponent.None
                             )
