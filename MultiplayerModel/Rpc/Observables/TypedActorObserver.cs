@@ -5,21 +5,21 @@ namespace MultiplayerModel.Rpc.Observables;
 /**
  * Adapts an untyped <see cref="IActor"/> watch to a typed <see cref="T"/> observer.
  */
-internal sealed class TypedActorObserver<T>(IObserver<T?> observer) : IObserver<IActor?> where T : IActor
+internal sealed class TypedActorObserver<T>(IObserver<ActorWithId<T>?> observer) : IObserver<ActorWithId?> where T : IActor
 {
     public void OnCompleted() => observer.OnCompleted();
 
     public void OnError(Exception error) => observer.OnError(error);
 
-    public void OnNext(IActor? value)
+    public void OnNext(ActorWithId? value)
     {
         switch (value)
         {
             case null:
-                observer.OnNext(default);
+                observer.OnNext(null);
                 break;
-            case T typed:
-                observer.OnNext(typed);
+            case (Id: var id, Actor: T typedActor):
+                observer.OnNext(new ActorWithId<T>(new ActorId<T>(id.ContainerId, id.LocalId), typedActor));
                 break;
             default:
                 throw new InvalidOperationException(

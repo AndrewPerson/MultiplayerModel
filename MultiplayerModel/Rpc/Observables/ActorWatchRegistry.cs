@@ -48,7 +48,7 @@ public sealed partial class ActorWatchRegistry : IDisposable
      * subsequently recorded changes without having to compare values.
      * </remarks>
      */
-    public IDisposable Subscribe(TypelessActorId id, IObserver<IActor?> observer, IActor? snapshot)
+    public IDisposable Subscribe(TypelessActorId id, IObserver<ActorWithId?> observer, ActorWithId? snapshot)
     {
         WatchSubscription subscription;
 
@@ -166,7 +166,7 @@ public sealed partial class ActorWatchRegistry : IDisposable
 
             foreach (var subscription in subscriptions)
             {
-                subscription.Deliver(actor);
+                subscription.Deliver(actor is null ? null : new(id, actor));
             }
         }
     }

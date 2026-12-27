@@ -55,7 +55,7 @@ public interface IContainer
      *
      * <seealso cref="Watch()"/>
      */
-    public IObservable<T?> Watch<T>(ActorId<T> id) where T : IActor;
+    public IObservable<ActorWithId<T>?> Watch<T>(ActorId<T> id) where T : IActor;
 
     /**
      * <summary>Watches all actors of type <typeparamref name="T"/> for changes.</summary>

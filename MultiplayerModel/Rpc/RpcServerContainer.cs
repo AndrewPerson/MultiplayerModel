@@ -193,11 +193,11 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
         }
     }
 
-    public IObservable<T?> Watch<T>(ActorId<T> id) where T : IActor
+    public IObservable<ActorWithId<T>?> Watch<T>(ActorId<T> id) where T : IActor
     {
         TypelessActorId typelessId = id;
 
-        return new DelegateObservable<T?>(observer =>
+        return new DelegateObservable<ActorWithId<T>?>(observer =>
         {
             // Holding the read lock while subscribing orders the initial snapshot before any subsequently
             // recorded changes, without comparing values.
@@ -228,15 +228,16 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
      * <remarks>Must be called with the read lock held. In contrast to <see cref="TryGetActor"/>, this does not
      * copy the actor into the pending container.</remarks>
      */
-    private IActor? GetActorForWatch(TypelessActorId id)
+    private ActorWithId? GetActorForWatch(TypelessActorId id)
     {
         if (nextMessageOrderingContainer.DirtyActors.TryGetValue(id, out var pendingActor))
         {
             // A null value means the actor has been removed.
-            return pendingActor;
+            return pendingActor is null ? null : new(id, pendingActor);
         }
 
-        return actors.GetValueOrDefault(id);
+        var actor = actors.GetValueOrDefault(id);
+        return actor is null ? null : new(id, actor);
     }
 
     public bool ContainsActor<T>(ActorId<T> id) where T : IActor

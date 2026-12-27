@@ -167,11 +167,11 @@ public class RpcClientContainer : IRpcContainer, IDisposable
         }
     }
 
-    public IObservable<T?> Watch<T>(ActorId<T> id) where T : IActor
+    public IObservable<ActorWithId<T>?> Watch<T>(ActorId<T> id) where T : IActor
     {
         TypelessActorId typelessId = id;
 
-        return new DelegateObservable<T?>(observer =>
+        return new DelegateObservable<ActorWithId<T>?>(observer =>
         {
             // Holding the read lock while subscribing orders the initial snapshot before any subsequently
             // recorded changes, without comparing values.
@@ -203,15 +203,16 @@ public class RpcClientContainer : IRpcContainer, IDisposable
      * completion records a change that will be delivered to watchers. In contrast to <see cref="TryGetActor"/>,
      * this does not copy the actor into the unacked container nor block.</remarks>
      */
-    private IActor? GetActorForWatch(TypelessActorId id)
+    private ActorWithId? GetActorForWatch(TypelessActorId id)
     {
         if (unackedChangesContainer.DirtyActors.TryGetValue(id, out var unackedActor))
         {
             // A null value means the actor has been removed.
-            return unackedActor?.Clone();
+            return unackedActor is null ? null : new(id, unackedActor.Clone());
         }
 
-        return actors.GetValueOrDefault(id)?.Clone();
+        var actor = actors.GetValueOrDefault(id);
+        return actor is null ? null : new(id, actor.Clone());
     }
 
     public bool ContainsActor<T>(ActorId<T> id) where T : IActor
