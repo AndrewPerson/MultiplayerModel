@@ -11,6 +11,11 @@ public interface IActorId
 
 public readonly record struct ActorId<T>(uint ContainerId, ulong LocalId) : IActorId where T : IActor
 {
+    public ActorId<U> As<U>() where U : IActor
+    {
+        return new ActorId<U>(ContainerId, LocalId);
+    }
+
     public static implicit operator TypelessActorId(ActorId<T> self)
     {
         return new TypelessActorId(self.ContainerId, self.LocalId);
