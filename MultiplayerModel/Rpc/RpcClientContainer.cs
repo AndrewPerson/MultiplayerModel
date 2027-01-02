@@ -152,7 +152,7 @@ public class RpcClientContainer : IRpcContainer, IDisposable
         {
             var result = actors
                 .Where(kv => kv.Value is T)
-                .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
+                .Select(kv => kv.Key.As<T>())
                 .ToHashSet();
 
             // TODO: Add the correct IDs from actorDownloads?
@@ -160,7 +160,7 @@ public class RpcClientContainer : IRpcContainer, IDisposable
             result.UnionWith(
                 unackedChangesContainer.DirtyActors
                     .Where(kv => kv.Value is T)
-                    .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
+                    .Select(kv => kv.Key.As<T>())
             );
 
             return result;

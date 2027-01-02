@@ -18,10 +18,10 @@ internal sealed class IdAndTypedActorObserver<T>(IObserver<(ActorId<T>, T?)> obs
         switch (value)
         {
             case (var id, null):
-                observer.OnNext((new ActorId<T>(id.ContainerId, id.LocalId), default));
+                observer.OnNext((id.As<T>(), default));
                 break;
             case (var id, T typed):
-                observer.OnNext((new ActorId<T>(id.ContainerId, id.LocalId), typed));
+                observer.OnNext((id.As<T>(), typed));
                 break;
             default:
                 throw new InvalidOperationException(

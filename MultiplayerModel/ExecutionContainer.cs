@@ -132,7 +132,7 @@ public class ExecutionContainer : IExecutionContainer
     {
         return actors
             .Where(kv => kv.Value is T)
-            .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
+            .Select(kv => kv.Key.As<T>())
             .ToHashSet();
     }
 

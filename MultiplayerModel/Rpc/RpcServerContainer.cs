@@ -180,13 +180,13 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
         {
             var result = actors
                 .Where(kv => kv.Value is T)
-                .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
+                .Select(kv => kv.Key.As<T>())
                 .ToHashSet();
 
             result.UnionWith(
                 nextMessageOrderingContainer.DirtyActors
                     .Where(kv => kv.Value is T)
-                    .Select(kv => new ActorId<T>(kv.Key.ContainerId, kv.Key.LocalId))
+                    .Select(kv => kv.Key.As<T>())
             );
 
             return result;

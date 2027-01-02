@@ -32,7 +32,7 @@ public interface ITypedActor<TSelf> : IActor where TSelf : ITypedActor<TSelf>
     TypelessActorId IActor.Id
     {
         get => Id;
-        set => Id = new(value.ContainerId, value.LocalId);
+        set => Id = value.As<TSelf>();
     }
 
     public new ActorId<TSelf> Id { get; set; }
