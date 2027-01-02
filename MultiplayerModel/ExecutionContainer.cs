@@ -381,12 +381,12 @@ public class ExecutionContainer : IExecutionContainer
      * new actors added are wholly new and not used anywhere else, meaning they need to be cloned to be isolated.
      * </remarks>
      */
-    public ActorWithId<T> AddActor<T>(in T actor) where T : IActor
+    public void AddActor<T>(in T actor) where T : class, IActor
     {
-        var actorWithId = new ActorWithId<T>(actorIdGenerator.Generate<T>(), (T)actor.Clone());
-        dirtyActors.Add(actorWithId.Id, actorWithId.Actor);
+        var id = actorIdGenerator.Generate<T>();
+        actor.Id = id;
 
-        return actorWithId;
+        dirtyActors.Add(id, actor.Clone());
     }
 
     public T RemoveActor<T>(ActorId<T> id) where T : IActor

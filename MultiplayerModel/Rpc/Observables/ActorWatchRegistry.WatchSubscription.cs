@@ -12,12 +12,12 @@ public sealed partial class ActorWatchRegistry
         ActorWatchRegistry registry,
         TypelessActorId id,
         WatchEntry entry,
-        IObserver<ActorWithId?> observer
+        IObserver<IActor?> observer
     ) : IDisposable
     {
         private bool finished;
 
-        public void Deliver(ActorWithId? actor)
+        public void Deliver(IActor? actor)
         {
             if (Volatile.Read(ref finished))
             {

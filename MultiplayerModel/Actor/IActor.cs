@@ -8,6 +8,8 @@ namespace MultiplayerModel.Actor;
  */
 public interface IActor
 {
+    public TypelessActorId Id { get; set; }
+    
     public IActor Clone();
 
     public int StableHash();
@@ -25,11 +27,19 @@ public interface IActor<TMessage> : IActor where TMessage : IMessage
     public void ProcessMessage(IExecutionContainer container, MessageWithId<TMessage> message);
 }
 
-public interface ITypedActor<out TSelf> : IActor where TSelf : ITypedActor<TSelf>
+public interface ITypedActor<TSelf> : IActor where TSelf : ITypedActor<TSelf>
 {
+    TypelessActorId IActor.Id
+    {
+        get => Id;
+        set => Id = new(value.ContainerId, value.LocalId);
+    }
+
+    public new ActorId<TSelf> Id { get; set; }
+    
     IActor IActor.Clone() => Clone();
     public new TSelf Clone();
 }
 
-public interface ITypedActor<out TSelf, TMessage> : ITypedActor<TSelf>, IActor<TMessage>
+public interface ITypedActor<TSelf, TMessage> : ITypedActor<TSelf>, IActor<TMessage>
     where TSelf : ITypedActor<TSelf> where TMessage : IMessage;

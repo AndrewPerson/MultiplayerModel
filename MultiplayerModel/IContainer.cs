@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using MultiplayerModel.Actor;
 using MultiplayerModel.Rpc;
 
@@ -55,7 +54,7 @@ public interface IContainer
      *
      * <seealso cref="Watch()"/>
      */
-    public IObservable<ActorWithId<T>?> Watch<T>(ActorId<T> id) where T : IActor;
+    public IObservable<T?> Watch<T>(ActorId<T> id) where T : IActor;
 
     /**
      * <summary>Watches all actors of type <typeparamref name="T"/> for changes.</summary>

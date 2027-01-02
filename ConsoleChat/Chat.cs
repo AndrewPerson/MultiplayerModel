@@ -10,6 +10,7 @@ public readonly record struct Message(string Username, string Text);
 [MessageSerialisationMixin("chat")]
 public partial class Chat(Chat.State_ state) : ITypedActor<Chat>
 {
+    public ActorId<Chat> Id { get; set; }
     public State_ State { get; private set; } = state;
     
     public readonly record struct State_
@@ -42,7 +43,7 @@ public partial class Chat(Chat.State_ state) : ITypedActor<Chat>
 
     public Chat Clone()
     {
-        return new Chat(State);
+        return new Chat(State) { Id = Id };
     }
 
     public override string ToString()

@@ -61,13 +61,6 @@ public static class Types
     public static bool IsKnownType(StringyType type, StringyType knownType) =>
         type.NamespaceQualifiedType == knownType.NamespaceQualifiedType;
 
-    public static StringyType ActorWithId(StringyType actorType) => new(
-        "MultiplayerModel.Actor",
-        "ActorWithId",
-        ObjectType.RecordStruct,
-        ImmutableEquatableArray.Create([actorType])
-    );
-    
     public static string MethodMessageName(MessageHandlerMethod method) => $"{method.MethodName}Message";
 
     public static StringyType MethodMessage(MessageHandlerMethod method)

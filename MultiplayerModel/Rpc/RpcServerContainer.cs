@@ -193,11 +193,11 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
         }
     }
 
-    public IObservable<ActorWithId<T>?> Watch<T>(ActorId<T> id) where T : IActor
+    public IObservable<T?> Watch<T>(ActorId<T> id) where T : IActor
     {
         TypelessActorId typelessId = id;
 
-        return new DelegateObservable<ActorWithId<T>?>(observer =>
+        return new DelegateObservable<T?>(observer =>
         {
             // Holding the read lock while subscribing orders the initial snapshot before any subsequently
             // recorded changes, without comparing values.
@@ -228,16 +228,16 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
      * <remarks>Must be called with the read lock held. In contrast to <see cref="TryGetActor"/>, this does not
      * copy the actor into the pending container.</remarks>
      */
-    private ActorWithId? GetActorForWatch(TypelessActorId id)
+    private IActor? GetActorForWatch(TypelessActorId id)
     {
         if (nextMessageOrderingContainer.DirtyActors.TryGetValue(id, out var pendingActor))
         {
             // A null value means the actor has been removed.
-            return pendingActor is null ? null : new(id, pendingActor);
+            return pendingActor;
         }
 
         var actor = actors.GetValueOrDefault(id);
-        return actor is null ? null : new(id, actor);
+        return actor;
     }
 
     public bool ContainsActor<T>(ActorId<T> id) where T : IActor
@@ -267,18 +267,15 @@ public class RpcServerContainer : IRpcContainer, IListActorsHandler, IActorDownl
         }
     }
 
-    public ActorWithId<T> AddActor<T>(in T actor) where T : IActor
+    public void AddActor<T>(in T actor) where T : class, IActor
     {
-        ActorWithId<T> actorWithId;
         using (actorsLock.EnterWriteScope())
         {
-            actorWithId = nextMessageOrderingContainer.AddActor(actor);
-            actorWatchRegistry.RecordChange(actorWithId.Id, typeof(T), actorWithId.Actor);
+            nextMessageOrderingContainer.AddActor(actor);
+            actorWatchRegistry.RecordChange(actor.Id, typeof(T), actor);
         }
 
         actorWatchRegistry.ReleaseChanges();
-
-        return actorWithId;
     }
 
     IActor? IActorDownloadHandler.GetActorForDownload(TypelessActorId actorId)
